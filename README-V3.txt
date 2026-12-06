@@ -1,0 +1,2 @@
+HoloHand V3 — All solid models
+Requires working V2. Extract all files into project root, stop Vite, run python install_v3.py, then npm run dev. Original MIT license and credit to Tuba Khan must be retained. Procedural approximations, not CAD or anatomical reference models. Custom GLB upload is not included. Restore holo-v2-backup/scene.js and renderModes.js to src/ to roll back. Browser testing required.

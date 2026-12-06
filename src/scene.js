@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp } from './utils.js';
+import { buildSolidModel } from './solidModels.js';
+import { installRenderModes, applyRenderMode } from './renderModes.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const MAXP = 24; // max parts per model (must match the shader array size)
 const CAM_Z = 9.5;
@@ -61,6 +64,13 @@ export class HoloScene {
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
     this.camera.position.set(0, 0, CAM_Z);
     this.scene = new THREE.Scene();
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    room.dispose(); pmrem.dispose();
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x343d4a, 1.5));
+    const key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(4,5,7); this.scene.add(key);
     this.group = new THREE.Group();
     this.scene.add(this.group);
 
@@ -108,6 +118,7 @@ export class HoloScene {
     this.resize();
     addEventListener('resize', () => this.resize());
     this._load(0);
+    installRenderModes(this);
   }
 
   get partCount() {
@@ -201,7 +212,7 @@ export class HoloScene {
     geo.setAttribute('aRand', new THREE.BufferAttribute(rnd, 3));
     geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50);
-    const entry = { geo, meta, fit: FIT / Math.max(0.5, maxR), count: total };
+    const entry = { geo, meta, fit: FIT / Math.max(0.5, maxR), count: total, solid: buildSolidModel(def.id, parts, c) };
     this.cache.set(i, entry);
     return entry;
   }
@@ -209,9 +220,12 @@ export class HoloScene {
   _load(i) {
     const g = this._geometry(i);
     if (this.points) this.group.remove(this.points);
+    if (this.solid) this.group.remove(this.solid.root);
+    this.solid = g.solid;
     this.points = new THREE.Points(g.geo, this.material);
     this.points.frustumCulled = false;
-    this.group.add(this.points);
+    if (this.solid) this.group.add(this.solid.root);
+    else this.group.add(this.points);
     this.parts = g.meta;
     this.fit = g.fit;
     this.count = g.count;
@@ -372,6 +386,16 @@ export class HoloScene {
     this.group.scale.setScalar(this.fit * this.scale);
     this.group.position.x = this.shift;
     this.group.updateMatrixWorld(true);
+    if (this.solid) {
+      const scatter = this.uniforms.uScatter.value;
+      this.solid.root.scale.setScalar(Math.max(0.001, 1-scatter));
+      for (const item of this.solid.entries) {
+        item.group.position.copy(item.base).addScaledVector(item.dir, this.shownExplode).add(off[item.part]);
+        item.mat.emissive.setHex(item.part === this.sel || item.part === this.hover ? 0x256b83 : 0x000000);
+        item.mat.emissiveIntensity = 0.6;
+      }
+    }
+    applyRenderMode(this);
     this.renderer.render(this.scene, this.camera);
   }
 }

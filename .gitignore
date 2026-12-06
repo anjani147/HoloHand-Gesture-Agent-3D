@@ -1,4 +1,6 @@
-node_modules
-dist
-public/wasm
-public/models
+node_modules/
+dist/
+holo-v1-backup/
+holo-v2-backup/
+__pycache__/
+*.bak
